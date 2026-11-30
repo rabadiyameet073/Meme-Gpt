@@ -5,6 +5,20 @@ vi.mock('canvas-confetti', () => ({
   default: vi.fn(),
 }));
 
+vi.mock('../api', async () => {
+  const actual = await vi.importActual<typeof import('../api')>('../api');
+  return {
+    ...actual,
+    api: {
+      ...actual.api,
+      toggleFavorite: vi.fn().mockResolvedValue({ isFavorite: true }),
+      sendFeedback: vi.fn().mockResolvedValue({ recorded: true }),
+      vote: vi.fn().mockResolvedValue({ success: true }),
+      flagMeme: vi.fn().mockResolvedValue({ flagged: true, total_flags: 1 }),
+    },
+  };
+});
+
 import { MemeCard } from '../components/MemeCard';
 import { SearchInput } from '../components/SearchInput';
 import { Sidebar } from '../components/Sidebar';

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import confetti from "canvas-confetti";
 import { api, getSessionId, MemeMatch } from "../api";
@@ -42,6 +42,14 @@ export function MemeCard({
   const [selectedFormat, setSelectedFormat] = useState<"gif" | "image" | "video" | "webp">("image");
   const [mediaIndex, setMediaIndex] = useState(0);
   const [flagged, setFlagged] = useState(false);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     setFav(!!isFav);
@@ -68,7 +76,9 @@ export function MemeCard({
     try {
       await api.vote(meme.id, v, SESSION_ID);
       await api.sendFeedback(meme.id, v === 1 ? "upvote" : "downvote");
-      onToast?.(v === 1 ? "Spot on! Upvoted match." : "Feedback recorded.");
+      if (isMountedRef.current) {
+        onToast?.(v === 1 ? "Spot on! Upvoted match." : "Feedback recorded.");
+      }
     } catch {
       /* non-critical */
     }
@@ -88,17 +98,20 @@ export function MemeCard({
     }
     try {
       await api.toggleFavorite(meme.id, SESSION_ID);
+      if (!isMountedRef.current) return;
       onToggleFav?.(meme.id);
       onToast?.(next ? "Saved to your favorites!" : "Removed from favorites");
     } catch {
-      setFav(!next);
+      if (isMountedRef.current) {
+        setFav(!next);
+      }
     }
   };
 
   const handleFormatChange = (fmt: "gif" | "image" | "video" | "webp") => {
     setSelectedFormat(fmt);
     setMediaIndex(0);
-    api.sendFeedback(meme.id, "format_change", fmt);
+    api.sendFeedback(meme.id, "format_change", fmt).catch(() => {});
   };
 
   const handleShare = async () => {
