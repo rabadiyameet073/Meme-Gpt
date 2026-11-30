@@ -23,11 +23,11 @@ jobs:
         working-directory: backend
 
     env:
-      APP_ENV: testing
+      APP_ENV: test
       DATABASE_URL: sqlite:///./test_memegpt.db
-      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-      QDRANT_URL: ${{ secrets.QDRANT_URL }}
-      QDRANT_API_KEY: ${{ secrets.QDRANT_API_KEY }}
+      GROQ_API_KEY: ""
+      QDRANT_URL: ""
+      QDRANT_API_KEY: ""
       REDIS_URL: ""
       SECRET_KEY: "test-secret-key-for-ci-only-32chars"
       LOG_LEVEL: WARNING
@@ -45,23 +45,22 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements.txt
 
-      - name: Install system dependencies
-        run: sudo apt-get update && sudo apt-get install -y tesseract-ocr
-
       - name: Install Python dependencies
-        run: pip install -r requirements.txt
-
-      - name: Run linting (flake8)
         run: |
-          pip install flake8
-          flake8 app/ --max-line-length=120 --ignore=E501,W503 --exclude=__pycache__
-        continue-on-error: true
+          pip install -r requirements.txt
+          pip install pytest pytest-asyncio pytest-cov httpx ruff
 
-      - name: Run tests with coverage
+      - name: Run linting (ruff)
+        working-directory: .
+        run: ruff check backend/ --select E9,F63,F7,F82
+
+      - name: Run tests
         run: |
-          pytest tests/ \
-            --tb=short \
-            -q
+          pytest tests/ -m "not timing" --tb=short -q
+
+      - name: Run latency benchmarks (uninstrumented)
+        run: |
+          pytest tests/test_performance.py -m timing --tb=short -q
 
   # ─────────────────────────────────────
   # Job 2: Frontend Build Check
@@ -88,10 +87,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Run unit tests
+        run: npm test
+
+      - name: Type check
+        run: npx tsc --noEmit
+
       - name: Build frontend
         run: npm run build
         env:
-          VITE_API_URL: https://memegpt.railway.app/api/v1
+          VITE_API_URL: https://memegpt.railway.app
 
       - name: Check build output
         run: |
@@ -107,14 +112,30 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
 
     steps:
+      - name: Check Railway deployment secret
+        id: check_railway
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: |
+          if [ -n "$RAILWAY_TOKEN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::RAILWAY_TOKEN not configured — skipping Railway deploy."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Checkout code
+        if: steps.check_railway.outputs.enabled == 'true'
         uses: actions/checkout@v4
 
       - name: Install Railway CLI
+        if: steps.check_railway.outputs.enabled == 'true'
         run: npm install -g @railway/cli
 
       - name: Deploy to Railway
-        run: railway up --service=memegpt-backend
+        if: steps.check_railway.outputs.enabled == 'true'
+        working-directory: backend
+        run: railway up --service memegpt-api --detach
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
 
@@ -128,10 +149,26 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
 
     steps:
+      - name: Check Vercel deployment secrets
+        id: check_vercel
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          if [ -n "$VERCEL_TOKEN" ] && [ -n "$VERCEL_ORG_ID" ] && [ -n "$VERCEL_PROJECT_ID" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Vercel deployment secrets not configured — skipping Vercel deploy."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Checkout code
+        if: steps.check_vercel.outputs.enabled == 'true'
         uses: actions/checkout@v4
 
       - name: Deploy to Vercel
+        if: steps.check_vercel.outputs.enabled == 'true'
         uses: amondnet/vercel-action@v25
         with:
           vercel-token: ${{ secrets.VERCEL_TOKEN }}

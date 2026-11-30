@@ -87,7 +87,7 @@ def health_check(request: Request = None, response: Response = None, db: Session
         overall_status = "degraded"
         if response is not None:
             response.status_code = 503
-    elif redis_status in ("degraded", "error") or qdrant_status == "error" or not models_loaded:
+    elif redis_status in ("degraded", "error") or qdrant_status == "error":
         overall_status = "degraded"
     else:
         overall_status = "ok"

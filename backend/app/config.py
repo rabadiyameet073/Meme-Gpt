@@ -237,11 +237,11 @@ def _parse_cors_origins() -> List[str]:
 CORS_ORIGINS = _parse_cors_origins()
 
 # ── Rate Limiting ─────────────────────────────────────────────
-# General endpoint limits (Rate_Limiting.md: Free 60, Dev 300, Pro 1000, Internal 2000)
+# General endpoint limits (Authentication.md: Anon 60, Free 120, Pro 300, Internal 1000)
 RATE_LIMIT_ANONYMOUS = int(os.getenv("RATE_LIMIT_ANONYMOUS", "60"))
-RATE_LIMIT_FREE = int(os.getenv("RATE_LIMIT_FREE", "300"))
-RATE_LIMIT_PRO = int(os.getenv("RATE_LIMIT_PRO", "1000"))
-RATE_LIMIT_INTERNAL = int(os.getenv("RATE_LIMIT_INTERNAL", "2000"))
+RATE_LIMIT_FREE = int(os.getenv("RATE_LIMIT_FREE", "120"))
+RATE_LIMIT_PRO = int(os.getenv("RATE_LIMIT_PRO", "300"))
+RATE_LIMIT_INTERNAL = int(os.getenv("RATE_LIMIT_INTERNAL", "1000"))
 RATE_LIMIT_PER_MINUTE = RATE_LIMIT_ANONYMOUS
 RATE_LIMIT_WINDOW = int(os.getenv("RATE_LIMIT_WINDOW", "60"))
 

@@ -166,13 +166,24 @@ def get_redis_client():
 # Cache Operations
 # ──────────────────────────────────────────────────────────────────────────────
 
-def make_cache_key(query: str, format_pref: str = "gif", nsfw: bool = False) -> str:
+def make_cache_key(
+    query: str,
+    format_pref: str = "gif",
+    nsfw: bool = False,
+    limit: int = 5,
+    categories: Optional[list] = None,
+    exclude_ids: Optional[list] = None,
+) -> str:
     """
     Build cache key from search parameters.
     Uses MD5 hash — never stores raw query text (GDPR).
     Format: search:{md5}
     """
     raw = f"{str(query).strip().lower()}:{format_pref}:{nsfw}"
+    if limit != 5 or categories or exclude_ids:
+        cats = ",".join(sorted(str(c).lower() for c in (categories or [])))
+        excl = ",".join(sorted(str(e) for e in (exclude_ids or [])))
+        raw = f"{raw}:{limit}:{cats}:{excl}"
     return f"search:{hashlib.md5(raw.encode('utf-8')).hexdigest()}"
 
 

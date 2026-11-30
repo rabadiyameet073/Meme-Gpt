@@ -45,6 +45,21 @@ def validate_trending_params(category: str, period: str) -> None:
         raise ValueError("INVALID_PERIOD")
 
 
+def calculate_trending_score(
+    base_usage: float = 0.0,
+    recent_interactions: float = 0.0,
+    last_activity_hours: float = 1.0,
+    hours_since_peak: float = 1.0,
+    days_on_trending: float = 1.0,
+) -> float:
+    """Compute time-decayed trending score from engagement and age inputs."""
+    raw = max(0.0, float(base_usage) * 0.1 + float(recent_interactions))
+    time_decay = math.exp(-max(0.0, float(hours_since_peak)) / 24.0)
+    recency_bonus = max(0.0, 10.0 - min(max(0.0, float(last_activity_hours)), 10.0)) * 0.5
+    novelty_boost = max(0.1, 1.0 - max(0.0, float(days_on_trending)) * 0.05)
+    return round((raw * time_decay + recency_bonus) * novelty_boost, 4)
+
+
 def calculate_advanced_trending_score(
     meme: Meme,
     db: Optional[Session] = None,
@@ -269,7 +284,10 @@ def get_trending_catalog(
 
     # 2. Filter by category
     if category != "all":
-        cat_filtered = [item for item in overall_scored if (item["meme"].category or "").lower() == category]
+        cat_filtered = [
+            item for item in overall_scored
+            if category in [c.lower() for c in (item["meme"].categories_list() or ["general"])]
+        ]
     else:
         cat_filtered = overall_scored
 
@@ -286,10 +304,12 @@ def get_trending_catalog(
     for item in paged_items:
         m = item["meme"]
         slug_val = m.slug or re.sub(r"[^\w\s-]", "", m.name.lower()).strip().replace(" ", "-")
+        cats_list = m.categories_list() or ["general"]
 
-        gif_ref = m.gif_ref or f"https://cdn.memegpt.com/memes/{slug_val}.gif"
-        img_ref = m.image_ref or f"https://cdn.memegpt.com/images/{slug_val}.png"
-        vid_ref = m.video_ref
+        gif_ref = m.gif_url or m.gif_ref or f"https://cdn.memegpt.com/memes/{slug_val}.gif"
+        img_ref = m.image_url or m.image_ref or f"https://cdn.memegpt.com/images/{slug_val}.png"
+        vid_ref = m.mp4_url or m.video_ref
+        thumb_ref = m.thumb_url or m.image_url or m.image_ref or m.gif_url or m.gif_ref or f"https://cdn.memegpt.com/thumbs/{slug_val}.webp"
 
         results.append({
             "id": m.id,
@@ -302,19 +322,26 @@ def get_trending_catalog(
             f"copies_{period}": item["copies_period"],
             f"shares_{period}": item["shares_period"],
             f"searches_{period}": item["searches_period"],
-            "preview_url": f"https://cdn.memegpt.com/thumbs/{slug_val}.webp",
+            "preview_url": thumb_ref,
+            "image_url": img_ref,
+            "gif_url": gif_ref,
+            "thumb_url": thumb_ref,
             "formats": {
                 "gif": gif_ref,
                 "image": img_ref,
                 "video": vid_ref,
             },
             # Compatibility helpers
-            "categories": [m.category] if m.category else ["general"],
+            "category": cats_list[0],
+            "categories": cats_list,
             "view_count_24h": item["searches_period"],
         })
 
     updated_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:00:00Z")
     next_update = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:00:00Z")
+
+    has_any_activity = any(item.get("has_recent_activity") for item in paged_items)
+    data_quality = "verified_real_activity" if has_any_activity else "not_enough_data"
 
     response_payload = {
         "success": True,
@@ -322,12 +349,14 @@ def get_trending_catalog(
             "category": category,
             "period": period,
             "results": results,
+            "items": results,
             "meta": {
                 "total_results": total_results,
                 "total_trending": total_trending,
                 "updated_at": updated_at,
                 "next_update": next_update,
                 "cached": False,
+                "data_quality": data_quality,
             },
         },
         # Backwards compatibility top-level fields

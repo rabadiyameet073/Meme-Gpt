@@ -179,6 +179,7 @@ def get_sitemap_slugs(limit: int = 1000, offset: int = 0, db: Session = Depends(
         "total": total,
         "limit": limit,
         "offset": offset,
+        "has_more": (offset + len(rows)) < total,
         "slugs": [r[0] for r in rows if r[0]],
         "items": [{"slug": r[0], "updated_at": r[1].isoformat() if r[1] else None} for r in rows if r[0]],
     }

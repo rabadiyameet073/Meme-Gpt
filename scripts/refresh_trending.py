@@ -50,6 +50,17 @@ def run_trending_refresh() -> int:
             print("[SKIP] trending refresh skipped: no memes in the database")
             return 0
 
+        # FB-05 & AI-09: Recalculate popularity scores BEFORE warming the trending cache
+        try:
+            from app.core.jobs import recalculate_popularity_scores
+            recalc_count = recalculate_popularity_scores(db)
+            logger.info("popularity_scores_updated: count=%s", recalc_count)
+        except Exception as e:
+            logger.warning("popularity_scores_update_deferred: %s", e)
+
+        from app.services.trending_service import invalidate_trending_cache
+        invalidate_trending_cache()
+
         warmed = 0
         for period in WARM_PERIODS:
             if period not in VALID_PERIODS:
@@ -66,14 +77,6 @@ def run_trending_refresh() -> int:
                     period,
                     counts,
                 )
-
-        # FB-05 & AI-09: Recalculate popularity scores and sync vector payloads hourly
-        try:
-            from app.core.jobs import recalculate_popularity_scores
-            recalc_count = recalculate_popularity_scores(db)
-            logger.info("popularity_scores_updated: count=%s", recalc_count)
-        except Exception as e:
-            logger.warning("popularity_scores_update_deferred: %s", e)
 
         logger.info("trending_refresh_completed: warmed_keys=%s", warmed)
         print(

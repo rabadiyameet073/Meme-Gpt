@@ -11,15 +11,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check backend health
+        continue-on-error: true
         run: |
+          BACKEND_URL="${BACKEND_URL:-https://your-app.railway.app}"
           STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-            "https://your-app.railway.app/api/v1/health")
+            "${BACKEND_URL}/api/v1/health" || echo "000")
           echo "Backend status: $STATUS"
           if [ "$STATUS" != "200" ]; then
             echo "⚠️ Backend health status returned $STATUS"
           fi
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
 
       - name: Check frontend
+        continue-on-error: true
         run: |
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" "https://memegpt.vercel.app")
+          FRONTEND_URL="${FRONTEND_URL:-https://memegpt.vercel.app}"
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${FRONTEND_URL}" || echo "000")
           echo "Frontend status: $STATUS"
+        env:
+          FRONTEND_URL: ${{ secrets.FRONTEND_URL }}

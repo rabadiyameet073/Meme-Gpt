@@ -86,12 +86,6 @@ const EXAMPLE_SEARCHES = [
   '"The client changed requirements again"',
 ];
 
-const STATS = [
-  { value: '5,000+',   label: 'Memes indexed' },
-  { value: '<1.5s',    label: 'Avg response time' },
-  { value: '7',        label: 'Emotions detected' },
-  { value: '4',        label: 'Export formats' },
-];
 async function getLiveStats() {
   try {
     const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/stats`, {
@@ -117,7 +111,6 @@ async function getLiveStats() {
   ];
 }
 
-export default function LandingPage() {
 export default async function LandingPage() {
   const stats = await getLiveStats();
 
@@ -224,7 +217,6 @@ export default async function LandingPage() {
       <section className="border-y border-neutral-800/60 bg-bg-surface/50 py-8 px-4" aria-label="Key stats">
         <div className="max-w-4xl mx-auto">
           <dl className="grid grid-cols-2 sm:grid-cols-4 gap-8">
-            {STATS.map(({ value, label }) => (
             {stats.map(({ value, label }) => (
               <div key={label} className="text-center">
                 <dt className="text-3xl font-display font-bold text-gradient">{value}</dt>

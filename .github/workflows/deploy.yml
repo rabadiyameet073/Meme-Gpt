@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 env:
-  PYTHON_VERSION: "3.12"
+  PYTHON_VERSION: "3.11"
   NODE_VERSION: "20"
 
 jobs:
@@ -29,11 +29,13 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
+          cache-dependency-path: backend/requirements.txt
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+          pip install pytest pytest-asyncio pytest-cov httpx
 
       - name: Run tests with coverage
         env:
@@ -44,11 +46,21 @@ jobs:
           QDRANT_URL: ""
           REDIS_URL: ""
         run: |
-          pytest tests/ -v \
+          pytest tests/ -m "not timing" -v \
             --cov=app \
             --cov-report=term-missing \
             --cov-fail-under=60 \
             -x
+
+      - name: Run latency benchmarks (uninstrumented)
+        env:
+          DATABASE_URL: sqlite:///./test.db
+          APP_ENV: test
+          SECRET_KEY: test_secret_key_for_ci_only_32_chars_long
+          GROQ_API_KEY: ""
+          QDRANT_URL: ""
+          REDIS_URL: ""
+        run: pytest tests/test_performance.py -m timing -v --tb=short
 
       - name: Upload coverage report
         uses: codecov/codecov-action@v4
@@ -79,6 +91,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Run tests
+        run: npm test
+
+      - name: Type check
+        run: npx tsc --noEmit
+
       - name: Build (production check)
         run: npm run build
 
@@ -92,23 +110,37 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
 
     steps:
+      - name: Check Railway deployment secret
+        id: check_railway
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: |
+          if [ -n "$RAILWAY_TOKEN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::RAILWAY_TOKEN not configured — skipping Railway deploy."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v4
+        if: steps.check_railway.outputs.enabled == 'true'
 
       - name: Install Railway CLI
+        if: steps.check_railway.outputs.enabled == 'true'
         run: npm install -g @railway/cli
 
       - name: Deploy to Railway
+        if: steps.check_railway.outputs.enabled == 'true'
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-        if: env.RAILWAY_TOKEN != ''
         run: |
           cd backend
           railway up --service memegpt-api --detach
 
       - name: Run DB migration on Railway
+        if: steps.check_railway.outputs.enabled == 'true'
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-        if: env.RAILWAY_TOKEN != ''
         run: |
           cd backend
           railway run --service memegpt-api python migrate.py
@@ -123,23 +155,39 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
 
     steps:
+      - name: Check Vercel deployment secrets
+        id: check_vercel
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          if [ -n "$VERCEL_TOKEN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::VERCEL_TOKEN not configured — skipping Vercel deploy."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v4
+        if: steps.check_vercel.outputs.enabled == 'true'
 
       - name: Set up Node.js
+        if: steps.check_vercel.outputs.enabled == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
 
       - name: Install Vercel CLI
+        if: steps.check_vercel.outputs.enabled == 'true'
         run: npm install -g vercel
 
       - name: Deploy to Vercel
+        if: steps.check_vercel.outputs.enabled == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-        if: env.VERCEL_TOKEN != ''
         run: |
           cd frontend
-          vercel --prod --token $VERCEL_TOKEN \
-            --env VITE_API_URL=https://api.memegpt.com
+          vercel --prod --yes --token "$VERCEL_TOKEN" \
+            -b VITE_API_URL=https://api.memegpt.com \
+            -e VITE_API_URL=https://api.memegpt.com

@@ -19,15 +19,15 @@ def _record_feedback_background(meme_id: str, signal: str, fmt: str = "image"):
         meme = db.query(Meme).filter(Meme.id == meme_id).first()
         if meme:
             if signal == "upvote":
-                meme.upvotes += 1
+                meme.upvotes = (meme.upvotes or 0) + 1
             elif signal == "downvote":
-                meme.downvotes += 1
+                meme.downvotes = (meme.downvotes or 0) + 1
             elif signal == "copy":
-                meme.viral_score += 0.5
-                meme.usage_count += 1
+                meme.viral_score = (meme.viral_score or 0.0) + 0.5
+                meme.usage_count = (meme.usage_count or 0) + 1
             elif signal == "download":
-                meme.viral_score += 1.0
-                meme.usage_count += 1
+                meme.viral_score = (meme.viral_score or 0.0) + 1.0
+                meme.usage_count = (meme.usage_count or 0) + 1
             db.commit()
     except Exception as e:
         logger.error(f"Error in background feedback task: {e}")
@@ -221,15 +221,22 @@ def get_related_memes(
     if not meme:
         raise HTTPException(status_code=404, detail="Meme not found")
 
-    query = db.query(Meme).filter(Meme.id != meme.id)
-    candidates = []
-    if meme.category:
-        candidates = query.filter(Meme.category == meme.category).order_by(Meme.viral_score.desc()).limit(limit * 2).all()
+    query = db.query(Meme).filter(Meme.id != meme.id, Meme.moderation_status != "removed")
+    target_cats = {c.lower() for c in (meme.categories_list() or []) if c}
+    all_others = query.order_by(Meme.viral_score.desc(), Meme.popularity_score.desc()).all()
 
+    same_cat = [
+        m for m in all_others
+        if target_cats and target_cats.intersection({c.lower() for c in (m.categories_list() or [])})
+    ]
+    seen_ids = {m.id for m in same_cat}
+    candidates = same_cat[:limit]
     if len(candidates) < limit:
-        exclude_ids = [c.id for c in candidates] + [meme.id]
-        additional = query.filter(~Meme.id.in_(exclude_ids)).order_by(Meme.viral_score.desc()).limit(limit - len(candidates)).all()
-        candidates.extend(additional)
+        for m in all_others:
+            if m.id not in seen_ids:
+                candidates.append(m)
+                if len(candidates) >= limit:
+                    break
 
     return [c.to_dict() for c in candidates[:limit]]
 

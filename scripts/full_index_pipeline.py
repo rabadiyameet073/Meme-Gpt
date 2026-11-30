@@ -185,9 +185,21 @@ def run_pipeline(limit: int = None):
     # Index to Qdrant if configured
     print("\n[INFO] Checking Qdrant indexing...")
     try:
-        from scripts.index_qdrant import index_memes_from_file
-        index_memes_from_file(str(output_file))
-        print("[SUCCESS] Qdrant indexing complete")
+        from app.services.search_service import ensure_collection_ready, upsert_memes
+        if ensure_collection_ready():
+            vectors_payload = [
+                {
+                    "meme": item,
+                    "text_vector": item.get("text_embedding"),
+                    "image_vector": item.get("image_embedding"),
+                }
+                for item in processed
+                if item.get("text_embedding")
+            ]
+            indexed_count = upsert_memes(memes_with_vectors=vectors_payload)
+            print(f"[SUCCESS] Qdrant indexing complete ({indexed_count} points upserted)")
+        else:
+            print("[INFO] Qdrant indexing skipped: Qdrant client/collection not configured")
     except Exception as e:
         print(f"[INFO] Qdrant indexing skipped/deferred: {e}")
 

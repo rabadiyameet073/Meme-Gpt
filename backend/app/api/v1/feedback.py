@@ -28,6 +28,7 @@ VALID_FEEDBACK_ACTIONS = {
     "thumbs_up": 2.0,
     "thumbs_down": -1.0,
     "skip": -0.3,
+    "format_change": 0.0,
 }
 
 

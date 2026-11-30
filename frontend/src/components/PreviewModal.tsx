@@ -63,9 +63,6 @@ export function PreviewModal({
   return (
     <div
       className="preview-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="preview-meme-title"
       style={{
         position: "fixed",
         top: 0,

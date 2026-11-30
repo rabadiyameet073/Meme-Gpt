@@ -16,6 +16,10 @@ import sys
 import tempfile
 from pathlib import Path
 
+REPO_ROOT = str(Path(__file__).resolve().parent.parent.parent)
+if REPO_ROOT not in sys.path:
+    sys.path.append(REPO_ROOT)
+
 import pytest
 from fastapi.testclient import TestClient
 

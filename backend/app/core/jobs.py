@@ -152,6 +152,9 @@ def recalculate_persisted_popularity(db: Session, window_days: int = 30) -> Dict
     recent = _feedback_window_counts(db, window_days)
     memes = db.query(Meme).all()
 
+    def _num(val: Any, default: float = 0.0) -> float:
+        return float(val) if isinstance(val, (int, float)) and not isinstance(val, bool) else default
+
     updated = 0
     with_recent = 0
     for meme in memes:
@@ -162,25 +165,25 @@ def recalculate_persisted_popularity(db: Session, window_days: int = 30) -> Dict
             # No feedback inside the window — fall back to the cumulative
             # counters already recorded on the row rather than inventing data.
             signals = {
-                "views": meme.view_count or 0,
-                "downloads": meme.download_count or 0,
-                "copies": meme.usage_count or 0,
-                "thumbs_up": meme.upvotes or 0,
-                "thumbs_down": meme.downvotes or 0,
+                "views": int(_num(meme.view_count)),
+                "downloads": int(_num(meme.download_count)),
+                "copies": int(_num(meme.usage_count)),
+                "thumbs_up": int(_num(meme.upvotes)),
+                "thumbs_down": int(_num(meme.downvotes)),
             }
 
         popularity = calculate_popularity_score(signals)
         velocity = round(max(0.0, (
-            (meme.upvotes or 0) * 2.0
-            - (meme.downvotes or 0) * 1.5
-            + (meme.usage_count or 0) * 0.5
-            + (meme.view_count or 0) * 0.1
-            + (meme.download_count or 0) * 2.0
+            _num(meme.upvotes) * 2.0
+            - _num(meme.downvotes) * 1.5
+            + _num(meme.usage_count) * 0.5
+            + _num(meme.view_count) * 0.1
+            + _num(meme.download_count) * 2.0
         )), 2)
 
         if (
-            abs((meme.popularity_score or 0.0) - popularity) > 1e-6
-            or abs((meme.viral_score or 0.0) - velocity) > 1e-6
+            abs(_num(meme.popularity_score) - popularity) > 1e-6
+            or abs(_num(meme.viral_score) - velocity) > 1e-6
         ):
             updated += 1
         meme.popularity_score = popularity

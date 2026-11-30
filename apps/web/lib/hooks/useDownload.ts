@@ -96,13 +96,6 @@ export function useDownload(): UseDownloadReturn {
       setTimeout(() => setCopyState('idle'), 2000);
     }
   }, []);
-        setTimeout(() => setCopyState('idle'), 2000);
-      } catch {
-        setCopyState('error');
-        setTimeout(() => setCopyState('idle'), 2000);
-      }
-    }
-  }, []);
 
   const copyLink = useCallback(async (slug: string) => {
     const base = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';

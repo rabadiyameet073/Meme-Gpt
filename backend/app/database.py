@@ -64,16 +64,25 @@ SQLITE_PRAGMAS: list[str] = [
 is_sqlite = DATABASE_URL.startswith("sqlite")
 connect_args = {"check_same_thread": False} if is_sqlite else {}
 
-engine = create_engine(
-    DATABASE_URL,
-    connect_args=connect_args,
-    pool_size=5,
-    max_overflow=10,
-    pool_timeout=30,
-    pool_pre_ping=True,
-    pool_recycle=1800,
-    echo=False,
-)
+_engine_kwargs: dict[str, Any] = {
+    "connect_args": connect_args,
+    "echo": False,
+}
+
+if is_sqlite:
+    # SQLite does not support connection pooling parameters; use the default
+    # StaticPool/NullPool that SQLAlchemy picks when pool_size is omitted.
+    _engine_kwargs["pool_pre_ping"] = True
+else:
+    _engine_kwargs.update({
+        "pool_size": 5,
+        "max_overflow": 10,
+        "pool_timeout": 30,
+        "pool_pre_ping": True,
+        "pool_recycle": 1800,
+    })
+
+engine = create_engine(DATABASE_URL, **_engine_kwargs)
 
 
 @event.listens_for(engine, "connect")

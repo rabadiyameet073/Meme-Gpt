@@ -53,6 +53,10 @@ class CreateMemeRequest(BaseModel):
     gif_url: Optional[str] = None
     mp4_url: Optional[str] = None
     thumb_url: Optional[str] = None
+    imageRef: Optional[str] = None
+    gifRef: Optional[str] = None
+    videoRef: Optional[str] = None
+    thumbUrl: Optional[str] = None
     source: str = "manual"
     nsfw: bool = False
 
@@ -129,6 +133,11 @@ def create_meme(
 
     categories = body.categories or ([body.category] if body.category else ["general"])
 
+    image_val = body.image_url or body.imageRef
+    gif_val = body.gif_url or body.gifRef
+    mp4_val = body.mp4_url or body.videoRef
+    thumb_val = body.thumb_url or body.thumbUrl or image_val or gif_val
+
     new_meme = Meme(
         id=meme_id,
         name=body.name,
@@ -138,13 +147,13 @@ def create_meme(
         dialogue=body.dialogue,
         explanation=body.explanation,
         keywords=body.keywords,
-        image_url=body.image_url,
-        image_ref=body.image_url,
-        gif_url=body.gif_url,
-        gif_ref=body.gif_url,
-        mp4_url=body.mp4_url,
-        video_ref=body.mp4_url,
-        thumb_url=body.thumb_url,
+        image_url=image_val,
+        image_ref=image_val,
+        gif_url=gif_val,
+        gif_ref=gif_val,
+        mp4_url=mp4_val,
+        video_ref=mp4_val,
+        thumb_url=thumb_val,
         source=body.source,
         nsfw=body.nsfw,
     )

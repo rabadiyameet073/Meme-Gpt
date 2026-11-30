@@ -1032,7 +1032,7 @@ def _semantic_fallback(
 # Last-Resort Fallback (SQLite DB)
 # ──────────────────────────────────────────────────────────────────────────────
 
-def _db_fallback_search(top_k: int = 10) -> List[Dict[str, Any]]:
+def _db_fallback_search(top_k: int = 10, nsfw: bool = False) -> List[Dict[str, Any]]:
     """
     Last-resort retrieval: non-removed memes ordered by popularity.
     """
@@ -1040,10 +1040,11 @@ def _db_fallback_search(top_k: int = 10) -> List[Dict[str, Any]]:
         from app.database import SessionLocal, Meme as MemeModel
         db = SessionLocal()
         try:
+            q = db.query(MemeModel).filter(MemeModel.moderation_status != "removed")
+            if not nsfw:
+                q = q.filter(MemeModel.nsfw.is_(False))
             memes = (
-                db.query(MemeModel)
-                .filter(MemeModel.moderation_status != "removed")
-                .order_by(MemeModel.popularity_score.desc(), MemeModel.viral_score.desc())
+                q.order_by(MemeModel.popularity_score.desc(), MemeModel.viral_score.desc())
                 .limit(top_k)
                 .all()
             )

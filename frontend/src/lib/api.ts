@@ -3,12 +3,16 @@
  * Matches specifications from 04_Frontend/API_Integration.md
  */
 
-import type { MemeMatch, MemeRecord, MemeSearchResult } from "@/types";
+import type { Meme, MemeMatch, MemeRecord, MemeSearchResult } from "@/types";
+export type { Meme, MemeMatch, MemeRecord, MemeSearchResult };
+export type MemeResult = MemeMatch;
 
-export const API_BASE =
+const RAW_API_BASE =
   (typeof import.meta !== "undefined" && import.meta.env?.VITE_API_URL) ||
-  (typeof process !== "undefined" && process.env?.NEXT_PUBLIC_API_URL) ||
+  (typeof globalThis !== "undefined" && (globalThis as any).process?.env?.NEXT_PUBLIC_API_URL) ||
   "http://localhost:8000";
+
+export const API_BASE = RAW_API_BASE.replace(/\/+$/, "").replace(/\/api(?:\/v1)?$/i, "");
 
 export class ApiError extends Error {
   status: number;
@@ -87,6 +91,9 @@ export interface SearchResponse {
   primary: any;
   topFive: any[];
   alternatives: any[];
+  results?: any[];
+  query_id?: string;
+  queryId?: string;
   detectedCategories: string[];
   detectedTags: string[];
   cached?: boolean;
@@ -196,13 +203,13 @@ export const api = {
       payload.filters = filters;
     }
 
-    return apiRequest<SearchResponse>("/v1/search", {
+    return apiRequest<SearchResponse>("/api/v1/search", {
       method: "POST",
       body: JSON.stringify(payload),
     });
   },
 
-  getMeme: (slug: string) => apiRequest<MemeDetail>(`/v1/memes/${slug}`),
+  getMeme: (slug: string) => apiRequest<MemeDetail>(`/api/v1/memes/${encodeURIComponent(slug)}`),
 
   getTrending: async (
     categoryOrOptions?: string | { category?: string; limit?: number; period?: string; offset?: number },
@@ -232,7 +239,7 @@ export const api = {
       offset: offset.toString(),
     });
 
-    return apiRequest<TrendingResponse | MemeRecord[]>(`/v1/trending?${query.toString()}`);
+    return apiRequest<TrendingResponse | MemeRecord[]>(`/api/v1/trending?${query.toString()}`);
   },
 
   trending: async (
@@ -276,7 +283,7 @@ export const api = {
       action = "click";
     }
 
-    return apiRequest<{ recorded?: boolean; status?: string; message?: string }>("/v1/feedback", {
+    return apiRequest<{ recorded?: boolean; status?: string; message?: string }>("/api/v1/feedback", {
       method: "POST",
       body: JSON.stringify({
         query_id,
@@ -291,7 +298,7 @@ export const api = {
 
   // ── Compatibility and Utility Endpoints ─────────────────────────────────────
   analyze: (query: string) =>
-    apiRequest<MemeSearchResult>("/analyze", {
+    apiRequest<MemeSearchResult>("/api/v1/analyze", {
       method: "POST",
       body: JSON.stringify({ query }),
     }),
@@ -308,31 +315,31 @@ export const api = {
     });
     if (q) p.set("q", q);
     if (category) p.set("category", category);
-    return apiRequest(`/memes?${p}`);
+    return apiRequest(`/api/v1/memes?${p}`);
   },
 
-  categories: () => apiRequest<string[]>("/categories"),
+  categories: () => apiRequest<string[]>("/api/v1/categories"),
 
-  stats: () => apiRequest<any>("/stats"),
+  stats: () => apiRequest<any>("/api/v1/stats"),
 
   favorites: (sessionId: string) =>
     apiRequest<MemeRecord[]>(
-      `/favorites?sessionId=${encodeURIComponent(sessionId)}`
+      `/api/v1/favorites?sessionId=${encodeURIComponent(sessionId)}`
     ),
 
   toggleFavorite: (memeId: string, sessionId: string) =>
-    apiRequest<{ isFavorite: boolean }>("/favorites/toggle", {
+    apiRequest<{ isFavorite: boolean }>("/api/v1/favorites/toggle", {
       method: "POST",
       body: JSON.stringify({ memeId, sessionId }),
     }),
 
-  // ── Conversational Refinement (`/v1/chat/*`) ─────────────────────────────
+  // ── Conversational Refinement (`/api/v1/chat/*`) ───────────────────────────
   refineChat: (
     query: string,
     sessionId: string = getSessionId(),
     options: ChatRefineOptions = {}
   ) =>
-    apiRequest<ChatRefineResponse>("/v1/chat/refine", {
+    apiRequest<ChatRefineResponse>("/api/v1/chat/refine", {
       method: "POST",
       body: JSON.stringify({
         query,
@@ -344,19 +351,19 @@ export const api = {
 
   chatHistory: (sessionId: string = getSessionId()) =>
     apiRequest<{ session_id: string; turns_count: number; history: any[] }>(
-      `/v1/chat/sessions/${encodeURIComponent(sessionId)}`
+      `/api/v1/chat/sessions/${encodeURIComponent(sessionId)}`
     ),
 
   resetChat: (sessionId: string = getSessionId()) =>
     apiRequest<{ cleared: boolean; session_id: string }>(
-      `/v1/chat/sessions/${encodeURIComponent(sessionId)}`,
+      `/api/v1/chat/sessions/${encodeURIComponent(sessionId)}`,
       { method: "DELETE" }
     ),
 
-  // ── Collections (`/v1/collections/*`) ────────────────────────────────────
+  // ── Collections (`/api/v1/collections/*`) ──────────────────────────────────
   listCollections: (sessionId: string = getSessionId()) =>
     apiRequest<CollectionSummary[]>(
-      `/v1/collections?session_id=${encodeURIComponent(sessionId)}`
+      `/api/v1/collections?session_id=${encodeURIComponent(sessionId)}`
     ),
 
   createCollection: (
@@ -365,19 +372,19 @@ export const api = {
     icon: string = "folder"
   ) =>
     apiRequest<CollectionSummary>(
-      `/v1/collections?session_id=${encodeURIComponent(sessionId)}`,
+      `/api/v1/collections?session_id=${encodeURIComponent(sessionId)}`,
       { method: "POST", body: JSON.stringify({ name, icon, meme_ids: [] }) }
     ),
 
   deleteCollection: (name: string, sessionId: string = getSessionId()) =>
     apiRequest<{ status: string; deleted_collection: string }>(
-      `/v1/collections/${encodeURIComponent(name)}?session_id=${encodeURIComponent(sessionId)}`,
+      `/api/v1/collections/${encodeURIComponent(name)}?session_id=${encodeURIComponent(sessionId)}`,
       { method: "DELETE" }
     ),
 
   collectionItems: (name: string, sessionId: string = getSessionId()) =>
     apiRequest<CollectionDetail>(
-      `/v1/collections/${encodeURIComponent(name)}?session_id=${encodeURIComponent(sessionId)}`
+      `/api/v1/collections/${encodeURIComponent(name)}?session_id=${encodeURIComponent(sessionId)}`
     ),
 
   saveToCollection: (
@@ -386,7 +393,7 @@ export const api = {
     sessionId: string = getSessionId()
   ) =>
     apiRequest<{ status: string; meme: SavedCollectionItem }>(
-      `/v1/collections/memes?session_id=${encodeURIComponent(sessionId)}`,
+      `/api/v1/collections/memes?session_id=${encodeURIComponent(sessionId)}`,
       {
         method: "POST",
         body: JSON.stringify({
@@ -404,31 +411,31 @@ export const api = {
     sessionId: string = getSessionId()
   ) =>
     apiRequest<boolean>(
-      `/v1/collections/memes/${encodeURIComponent(
+      `/api/v1/collections/memes/${encodeURIComponent(
         memeId
       )}?session_id=${encodeURIComponent(sessionId)}&collection=${encodeURIComponent(collection)}`,
       { method: "DELETE" }
     ),
 
   createMeme: (data: any) =>
-    apiRequest<MemeRecord>("/admin/memes", {
+    apiRequest<MemeRecord>("/api/v1/admin/memes", {
       method: "POST",
       body: JSON.stringify(data),
     }),
 
   deleteMeme: (id: string) =>
-    apiRequest<{ success: boolean }>(`/admin/memes/${id}`, {
+    apiRequest<{ success: boolean }>(`/api/v1/admin/memes/${id}`, {
       method: "DELETE",
     }),
 
   vote: (memeId: string, vote: 1 | -1, sessionId: string) =>
-    apiRequest<{ success: boolean }>("/vote", {
+    apiRequest<{ success: boolean }>("/api/v1/vote", {
       method: "POST",
       body: JSON.stringify({ memeId, vote, sessionId }),
     }),
 
   export: (query: string, format: string, result: MemeSearchResult) =>
-    apiRequest<{ content: string; filename: string }>("/export", {
+    apiRequest<{ content: string; filename: string }>("/api/v1/export", {
       method: "POST",
       body: JSON.stringify({ query, format, result }),
     }),
@@ -440,7 +447,7 @@ export const api = {
       version: string;
       uptime_seconds?: number;
       modelsLoaded?: boolean;
-    }>("/health"),
+    }>("/api/v1/health"),
 
   flagMeme: (memeId: string, reason: string, details?: string) =>
     apiRequest<{ flagged: boolean; total_flags: number; moderation_status?: string }>(

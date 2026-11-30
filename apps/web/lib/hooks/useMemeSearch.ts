@@ -33,7 +33,7 @@ function saveToRecent(query: string) {
 }
 
 export { getSessionId };
-export type FormatPref = 'gif' | 'image' | 'video' | 'any';
+export type FormatPref = 'gif' | 'image' | 'video' | 'webp' | 'any';
 
 interface UseMemeSearchReturn {
   results: MemeResult[];

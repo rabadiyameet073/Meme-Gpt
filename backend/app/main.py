@@ -21,7 +21,7 @@ from typing import Optional
 
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, FileResponse
+from fastapi.responses import JSONResponse, FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 
@@ -412,10 +412,9 @@ def legacy_favorites(sessionId: str = Query(default=""), db: Session = Depends(g
 
 
 @app.post("/favorites/toggle", tags=["Favorites & Collections"])
-@app.post("/api/favorites/toggle", tags=["Favorites & Collections"])
-def legacy_toggle(body: dict):
+def legacy_toggle(body: dict, db: Session = Depends(get_db)):
     from app.api.v1.collections import toggle_favorite, ToggleFavoriteRequest
-    return toggle_favorite(ToggleFavoriteRequest(**body))
+    return toggle_favorite(ToggleFavoriteRequest(**body), db=db)
 
 
 @app.get("/landing", include_in_schema=False)

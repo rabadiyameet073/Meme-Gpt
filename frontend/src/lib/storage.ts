@@ -183,7 +183,7 @@ export function deleteCustomCollection(name: string): boolean {
 /**
  * Record recently viewed meme (capped at 20).
  */
-export function recordRecentView(meme: { id: string; name: string; formats?: { thumb?: string; image?: string }; preview_url?: string }): void {
+export function recordRecentView(meme: { id: string; name: string; formats?: { thumb?: string; image?: string }; preview_url?: string | null }): void {
   const data = loadUserData();
   const now = new Date().toISOString();
   const thumb = meme.formats?.thumb || meme.formats?.image || meme.preview_url || "";
@@ -204,7 +204,7 @@ export function recordRecentView(meme: { id: string; name: string; formats?: { t
 /**
  * Record recently copied meme (capped at 10).
  */
-export function recordRecentCopy(meme: { id: string; name: string; formats?: { thumb?: string; image?: string }; preview_url?: string }): void {
+export function recordRecentCopy(meme: { id: string; name: string; formats?: { thumb?: string; image?: string }; preview_url?: string | null }): void {
   const data = loadUserData();
   const now = new Date().toISOString();
   const thumb = meme.formats?.thumb || meme.formats?.image || meme.preview_url || "";

@@ -1,5 +1,5 @@
 import { MemeCard } from "./MemeCard";
-import type { MemeMatch, MemeSearchResult } from "@/types";
+import type { MemeSearchResult } from "@/types";
 
 export interface ResultsGridProps {
   results: MemeSearchResult;

@@ -79,7 +79,14 @@ async def recommend(
     emotion_text = clean_text[:512]
 
     # ── 1. Cache check (~15ms on hit) ─────────────────────────────────────
-    cache_key = make_cache_key(clean_text, format_pref, nsfw)
+    cache_key = make_cache_key(
+        clean_text,
+        format_pref,
+        nsfw,
+        limit=limit,
+        categories=categories,
+        exclude_ids=exclude_ids,
+    )
     cached = cache_get(cache_key)
     if cached is not None:
         elapsed = int((time.perf_counter() - start) * 1000)
@@ -140,7 +147,7 @@ async def recommend(
 
     # If still no candidates, pull directly from DB
     if not candidates:
-        candidates = search_service._db_fallback_search(max(10, limit))
+        candidates = search_service._db_fallback_search(max(10, limit), nsfw=nsfw)
 
     # ── 7. Re-rank (~10ms) ─────────────────────────────────────────────────
     final_results = rerank_service.rerank(candidates, intent, emotion, format_pref)

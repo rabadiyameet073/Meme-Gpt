@@ -73,10 +73,10 @@ def test_data_08_multi_source_download_manifest(tmp_path, monkeypatch):
     monkeypatch.setattr(
         "requests.get",
         lambda url, timeout=10: type("MockResp", (), {
-            "json": lambda: {
+            "json": staticmethod(lambda: {
                 "success": True,
                 "data": {"memes": [{"id": "1", "name": "Mock Meme", "url": "https://i.imgflip.com/1.jpg"}]}
-            }
+            })
         })()
     )
     results = download_imgflip()

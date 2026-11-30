@@ -5,6 +5,7 @@ Specification: 06_Database/Backup_Recovery.md
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -46,15 +47,30 @@ def main():
             from app.config import settings, R2_BUCKET, R2_ENDPOINT
             try:
                 import boto3
-                s3 = boto3.client(
-                    "s3",
-                    endpoint_url=R2_ENDPOINT or getattr(settings, "R2_ENDPOINT", None),
-                    aws_access_key_id=getattr(settings, "R2_ACCESS_KEY_ID", "mock_key"),
-                    aws_secret_access_key=getattr(settings, "R2_SECRET_ACCESS_KEY", "mock_secret"),
+                access_key = (
+                    os.getenv("R2_ACCESS_KEY")
+                    or os.getenv("R2_ACCESS_KEY_ID")
+                    or getattr(settings, "R2_ACCESS_KEY", "")
+                    or getattr(settings, "R2_ACCESS_KEY_ID", "")
                 )
-                bucket = R2_BUCKET or getattr(settings, "R2_BUCKET", "memegpt-backups")
-                s3.upload_file(res["path"], bucket, f"backups/{Path(res['path']).name}")
-                print(f"✅ Successfully uploaded offsite: r2://{bucket}/backups/{Path(res['path']).name}")
+                secret_key = (
+                    os.getenv("R2_SECRET_KEY")
+                    or os.getenv("R2_SECRET_ACCESS_KEY")
+                    or getattr(settings, "R2_SECRET_KEY", "")
+                    or getattr(settings, "R2_SECRET_ACCESS_KEY", "")
+                )
+                if not access_key or not secret_key:
+                    print("ℹ️ Offsite upload skipped: R2 credentials not configured.")
+                else:
+                    s3 = boto3.client(
+                        "s3",
+                        endpoint_url=R2_ENDPOINT or getattr(settings, "R2_ENDPOINT", None),
+                        aws_access_key_id=access_key,
+                        aws_secret_access_key=secret_key,
+                    )
+                    bucket = R2_BUCKET or getattr(settings, "R2_BUCKET", "memegpt-backups")
+                    s3.upload_file(res["path"], bucket, f"backups/{Path(res['path']).name}")
+                    print(f"✅ Successfully uploaded offsite: r2://{bucket}/backups/{Path(res['path']).name}")
             except Exception as e:
                 print(f"ℹ️ Offsite upload status: {e}")
 

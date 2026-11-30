@@ -90,11 +90,16 @@ export function TrendingClient({ initialMemes, initialCategory = 'all' }: Trendi
 
       {/* Results */}
       {!loading && (
-        <MemeGrid
-          memes={memes}
-          formatPref={formatPref}
-          emptyMessage={`No trending memes in category "${category}" right now.`}
-        />
+        memes.length > 0 ? (
+          <MemeGrid
+            results={memes}
+            formatPref={formatPref}
+          />
+        ) : (
+          <div className="text-center py-12 text-neutral-500">
+            <p className="text-sm">{`No trending memes in category "${category}" right now.`}</p>
+          </div>
+        )
       )}
     </div>
   );

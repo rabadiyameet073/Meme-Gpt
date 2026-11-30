@@ -4,6 +4,7 @@ Tests for Meme Indexing Pipeline from 06_Meme_Indexing_Pipeline.md.
 
 from unittest.mock import MagicMock, patch
 from pathlib import Path
+import pytest
 
 from generate_embeddings import (
     build_rich_text,
@@ -44,9 +45,8 @@ def test_build_rich_text_composition():
 
 def test_embed_text_fallback():
     models = {"text": None}
-    vector = embed_text("Simple reaction meme query", models)
-    assert isinstance(vector, list)
-    assert len(vector) == 384
+    with pytest.raises(RuntimeError):
+        embed_text("Simple reaction meme query", models)
 
 
 def test_download_image_error_handling():

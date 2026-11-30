@@ -55,12 +55,21 @@ def setup_environment():
     print_step("Step 2: Checking Environment Configuration")
 
     if not ENV_FILE.exists():
-        if ENV_EXAMPLE.exists():
-            shutil.copy(ENV_EXAMPLE, ENV_FILE)
-            print(f"  [OK] Copied {ENV_EXAMPLE.name} -> {ENV_FILE.name}")
-        else:
-            print("  [WARN] Neither .env nor .env.example found. Creating basic .env...")
-            ENV_FILE.write_text("ENVIRONMENT=development\nLOG_LEVEL=INFO\nAPI_PORT=8000\n", encoding="utf-8")
+        import secrets
+        secret_key = secrets.token_hex(32)
+        default_env = (
+            "# Auto-generated local development configuration\n"
+            "APP_ENV=development\n"
+            "ENVIRONMENT=development\n"
+            "DATABASE_URL=sqlite:///./memegpt.db\n"
+            f"SECRET_KEY={secret_key}\n"
+            "CDN_BASE_URL=http://localhost:8000/static\n"
+            "API_PORT=8000\n"
+            "LOG_LEVEL=INFO\n"
+            "CORS_ORIGINS=http://localhost:5173,http://localhost:3000\n"
+        )
+        ENV_FILE.write_text(default_env, encoding="utf-8")
+        print(f"  [OK] Created development {ENV_FILE.name} with generated SECRET_KEY")
     else:
         print(f"  [OK] Environment file {ENV_FILE.name} already exists.")
 

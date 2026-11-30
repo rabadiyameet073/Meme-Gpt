@@ -75,7 +75,7 @@ export interface SearchFilters {
 
 export interface SearchRequest {
   query: string;
-  format_preference?: 'gif' | 'image' | 'video' | 'any';
+  format_preference?: 'gif' | 'image' | 'video' | 'webp' | 'any';
   nsfw?: boolean;
   limit?: number;
   session_id?: string;

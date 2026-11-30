@@ -99,6 +99,7 @@ def test_fb_01_feedback_deduplication(test_db, monkeypatch):
 
     # Clear cache and point SessionLocal to test_db
     _fallback_cache.clear()
+    monkeypatch.setattr(test_db, "close", lambda: None)
     monkeypatch.setattr("app.api.v1.feedback.SessionLocal", lambda: test_db)
 
     # Trigger 100 identical shares for session "user_sess_1"
@@ -157,6 +158,7 @@ def test_fb_03_feedback_format_persisted(test_db, monkeypatch):
     test_db.commit()
 
     _fallback_cache.clear()
+    monkeypatch.setattr(test_db, "close", lambda: None)
     monkeypatch.setattr("app.api.v1.feedback.SessionLocal", lambda: test_db)
 
     _record_feedback_background(

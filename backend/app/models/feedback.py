@@ -13,11 +13,15 @@ class FeedbackRequest(BaseModel):
         None,
         description="Legacy alias for action"
     )
+    feedback_type: Optional[str] = Field(
+        None,
+        description="Frontend hook alias for action"
+    )
     format: Optional[str] = Field("image", description="Format associated with feedback")
     session_id: Optional[str] = Field("anonymous", description="Client session identifier")
 
     def get_action(self) -> str:
-        act = (self.action or self.signal or "click").lower().strip()
+        act = (self.action or self.signal or self.feedback_type or "click").lower().strip()
         if act == "upvote":
             return "thumbs_up"
         if act == "downvote":

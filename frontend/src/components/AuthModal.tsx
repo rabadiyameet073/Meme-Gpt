@@ -43,7 +43,6 @@ export function AuthModal({
   const [nsfwEnabled, setNsfwEnabled] = useState(
     currentUser?.nsfw_enabled || false
   );
-  const [isSavingPref, setIsSavingPref] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -99,7 +98,6 @@ export function AuthModal({
   };
 
   const handleSavePreferences = async (format: string, nsfw: boolean) => {
-    setIsSavingPref(true);
     try {
       const updated = await updateProfile({
         preferred_format: format,
@@ -109,8 +107,6 @@ export function AuthModal({
       soundFx.playSuccess();
     } catch (e: any) {
       setError(e?.message || "Failed to update preferences");
-    } finally {
-      setIsSavingPref(false);
     }
   };
 

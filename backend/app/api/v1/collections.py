@@ -78,18 +78,50 @@ def toggle_favorite(
         _session_favorites[session_id] = set()
 
     favorites = _session_favorites[session_id]
-    if meme_id in favorites:
-        favorites.remove(meme_id)
+    try:
+        saved_items = svc_list_saved_memes(user_id=session_id)
+        saved_ids = {str(m.get("memeId") or m.get("id")) for m in saved_items}
+    except Exception:
+        saved_ids = set()
+
+    is_currently_fav = meme_id in favorites or meme_id in saved_ids
+    if is_currently_fav:
+        favorites.discard(meme_id)
         is_favorite = False
         try:
-            svc_remove_meme(user_id=session_id, meme_id=meme_id, collection="Favorites")
+            removed = svc_remove_meme(user_id=session_id, meme_id=meme_id, collection="Favorites")
+            if not removed:
+                svc_remove_meme(user_id=session_id, meme_id=meme_id)
         except Exception:
             pass
     else:
         favorites.add(meme_id)
         is_favorite = True
+        meme_name = "Saved Meme"
+        thumb_url = ""
+        if db is not None:
+            try:
+                meme_obj = db.query(Meme).filter((Meme.id == meme_id) | (Meme.slug == meme_id)).first()
+                if meme_obj is not None:
+                    meme_name = meme_obj.name or meme_name
+                    thumb_url = (
+                        meme_obj.thumb_url
+                        or meme_obj.image_url
+                        or meme_obj.image_ref
+                        or meme_obj.gif_url
+                        or meme_obj.gif_ref
+                        or ""
+                    )
+            except Exception:
+                pass
         try:
-            svc_save_meme(user_id=session_id, meme_id=meme_id, name="Saved Meme")
+            svc_save_meme(
+                user_id=session_id,
+                meme_id=meme_id,
+                name=meme_name,
+                thumbnail_url=thumb_url,
+                collection="Favorites",
+            )
         except Exception:
             pass
 

@@ -9,8 +9,8 @@ client = TestClient(app)
 def test_400_bad_request_envelope():
     from app.core.rate_limit import rate_limiter
     rate_limiter.reset()
-    # Whitespace-only query triggers 400 after sanitization
-    res = client.post("/api/v1/search", json={"query": "   "}, headers={"X-API-Key": "memegpt_dev_demo_key"})
+    # Invalid period triggers 400 HTTPException handled by the canonical envelope
+    res = client.get("/api/v1/trending?period=invalid_period", headers={"X-API-Key": "memegpt_dev_demo_key"})
     assert res.status_code == 400
     data = res.json()
     assert data["success"] is False

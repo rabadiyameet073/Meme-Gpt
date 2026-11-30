@@ -10,14 +10,11 @@ jobs:
     name: Full vector index rebuild
     runs-on: ubuntu-latest
 
-    # The pipeline lives in backend/ and resolves `app` relative to that directory.
     defaults:
       run:
         working-directory: backend
 
     env:
-      # APP_ENV must not be a hermetic value (test/ci) or the embedded/remote
-      # vector backend is skipped and the job silently indexes nothing.
       APP_ENV: production
       PYTHONUNBUFFERED: "1"
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -26,23 +23,34 @@ jobs:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
 
     steps:
+      - name: Require a Qdrant target
+        id: check_qdrant
+        working-directory: .
+        run: |
+          if [ -n "${QDRANT_URL:-}" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "schedule" ]; then
+            echo "::notice::QDRANT_URL secret is not configured — skipping scheduled index rebuild."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::QDRANT_URL is required — this runner is ephemeral, so an on-disk index would be discarded."
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
+        if: steps.check_qdrant.outputs.configured == 'true'
 
       - uses: actions/setup-python@v5
+        if: steps.check_qdrant.outputs.configured == 'true'
         with:
           python-version: "3.11"
           cache: pip
           cache-dependency-path: backend/requirements.txt
 
       - name: Install dependencies
+        if: steps.check_qdrant.outputs.configured == 'true'
         run: pip install -r requirements.txt
 
-      - name: Require a Qdrant target
-        run: |
-          if [ -z "$QDRANT_URL" ]; then
-            echo "::error::QDRANT_URL is required — this runner is ephemeral, so an on-disk index would be discarded."
-            exit 1
-          fi
-
       - name: Rebuild vector index
+        if: steps.check_qdrant.outputs.configured == 'true'
         run: python scripts/index_to_qdrant.py --recreate

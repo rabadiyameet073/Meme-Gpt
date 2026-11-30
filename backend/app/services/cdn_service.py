@@ -206,6 +206,7 @@ def resolve_formats(meme: dict) -> dict:
     return {
         "image": image,
         "gif": gif,
+        "video": mp4,
         "mp4": mp4,
         "webp": webp,
         "thumb": thumb,

@@ -4,11 +4,10 @@ Specification: 07_APIs/Authentication.md
 
 import re
 from typing import Any
+from app.services.jwt_service import create_access_token, create_refresh_token
 from app.core.auth import (
     generate_api_key,
     hash_api_key,
-    create_access_token,
-    create_refresh_token,
     verify_jwt_token,
     get_jwt_cookie_settings,
     AuthContext,

@@ -40,7 +40,7 @@ export function MemeCard({
   const [vote, setVote] = useState<1 | -1 | null>(null);
   const [fav, setFav] = useState<boolean>(!!isFav);
   const [selectedFormat, setSelectedFormat] = useState<"gif" | "image" | "video" | "webp">("image");
-  const [imgError, setImgError] = useState(false);
+  const [mediaIndex, setMediaIndex] = useState(0);
   const [flagged, setFlagged] = useState(false);
 
   useEffect(() => {
@@ -48,6 +48,7 @@ export function MemeCard({
   }, [isFav]);
 
   useEffect(() => {
+    setMediaIndex(0);
     if (meme?.id) {
       recordRecentView(meme);
     }
@@ -96,7 +97,7 @@ export function MemeCard({
 
   const handleFormatChange = (fmt: "gif" | "image" | "video" | "webp") => {
     setSelectedFormat(fmt);
-    setImgError(false);
+    setMediaIndex(0);
     api.sendFeedback(meme.id, "format_change", fmt);
   };
 
@@ -157,13 +158,26 @@ export function MemeCard({
   const pct = meme.confidence !== undefined ? Math.round(meme.confidence * 100) : null;
   const categoryStr = typeof meme.category === "string" ? meme.category.replace(/_/g, " ") : "general";
 
-  const mediaUrl =
-    (meme as any).formats?.[selectedFormat] ||
-    (meme as any).formats?.image ||
-    (meme as any).formats?.gif ||
-    (meme as any).preview_url ||
-    meme.imageRef ||
-    meme.gifRef;
+  const mediaCandidates = Array.from(
+    new Set(
+      [
+        (meme as any).formats?.[selectedFormat],
+        selectedFormat === "video" ? meme.videoRef : undefined,
+        selectedFormat === "gif" ? meme.gifRef : undefined,
+        (meme as any).formats?.image,
+        (meme as any).formats?.gif,
+        (meme as any).preview_url,
+        meme.imageRef,
+        meme.gifRef,
+        meme.videoRef,
+      ].filter((u): u is string => typeof u === "string" && u.trim().length > 0)
+    )
+  );
+  const mediaUrl = mediaIndex < mediaCandidates.length ? mediaCandidates[mediaIndex] : undefined;
+  const isVideoMedia =
+    Boolean(mediaUrl) &&
+    (/\.(mp4|webm|mov)(\?.*)?$/i.test(mediaUrl!) ||
+      (selectedFormat === "video" && mediaUrl === ((meme as any).formats?.video || meme.videoRef)));
 
   return (
     <motion.div
@@ -255,15 +269,33 @@ export function MemeCard({
         )}
 
         {/* Media Preview */}
-        {mediaUrl && !imgError && (
+        {(mediaUrl || mediaCandidates.length > 0) && (
           <div className="card-media-box">
-            <img
-              src={mediaUrl}
-              alt={(meme as any).alt_text || meme.name}
-              loading="lazy"
-              decoding="async"
-              onError={() => setImgError(true)}
-            />
+            {mediaUrl ? (
+              isVideoMedia ? (
+                <video
+                  src={mediaUrl}
+                  controls
+                  muted
+                  loop
+                  playsInline
+                  autoPlay
+                  aria-label={(meme as any).alt_text || meme.name}
+                  style={{ width: "100%", height: "100%", objectFit: "contain", borderRadius: "var(--radius-sm)" }}
+                  onError={() => setMediaIndex((prev) => prev + 1)}
+                />
+              ) : (
+                <img
+                  src={mediaUrl}
+                  alt={(meme as any).alt_text || meme.name}
+                  loading="lazy"
+                  decoding="async"
+                  onError={() => setMediaIndex((prev) => prev + 1)}
+                />
+              )
+            ) : (
+              <span style={{ color: "var(--text-muted)", fontSize: "0.82rem" }}>Preview unavailable</span>
+            )}
           </div>
         )}
 

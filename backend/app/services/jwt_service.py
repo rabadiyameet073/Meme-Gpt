@@ -2,7 +2,6 @@
 from datetime import datetime, timedelta, timezone
 from typing import Optional, Dict, Any
 from jose import jwt, JWTError
-from passlib.context import CryptContext
 
 from app.config import settings
 
@@ -17,7 +16,11 @@ try:
 except ImportError:
     _HAS_BCRYPT = False
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+try:
+    from passlib.context import CryptContext
+    pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+except Exception:
+    pwd_context = None
 
 
 def hash_password(password: str) -> str:
@@ -25,6 +28,8 @@ def hash_password(password: str) -> str:
         pwd_bytes = password.encode("utf-8")[:72]
         salt = bcrypt.gensalt()
         return bcrypt.hashpw(pwd_bytes, salt).decode("utf-8")
+    if pwd_context is None:
+        raise RuntimeError("No bcrypt/passlib password hashing backend available")
     return pwd_context.hash(password)
 
 
@@ -36,6 +41,8 @@ def verify_password(plain: str, hashed: str) -> bool:
             return bcrypt.checkpw(plain.encode("utf-8")[:72], hashed.encode("utf-8"))
         except Exception:
             pass
+    if pwd_context is None:
+        return False
     try:
         return pwd_context.verify(plain, hashed)
     except Exception:

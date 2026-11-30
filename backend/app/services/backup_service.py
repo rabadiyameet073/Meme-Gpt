@@ -9,15 +9,17 @@ import logging
 import os
 import shutil
 import sqlite3
+import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from app.config import DATABASE_URL, DB_PATH, DATA_DIR
+from app.config import DATABASE_URL, DB_PATH, DATA_DIR, settings
 
 logger = logging.getLogger("memegpt.backup")
 
 BACKUP_DIR = DATA_DIR / "backups"
+is_sqlite: bool | None = None
 
 
 def _ensure_backup_dir(dir_path: Path | None = None) -> Path:
@@ -38,18 +40,21 @@ def calculate_file_checksum(file_path: Path | str) -> str:
     return sha.hexdigest()
 
 
-def create_database_backup(backup_dir: Path | None = None) -> dict[str, Any]:
+def create_database_backup(
+    backup_dir: Path | None = None,
+    target_dir: Path | None = None,
+) -> dict[str, Any]:
     """Create a point-in-time backup of the application database.
 
     - SQLite: Online atomic backup via sqlite3.backup() API.
     - PostgreSQL: Export / dump metadata descriptor.
     """
-    target_dir = _ensure_backup_dir(backup_dir)
+    target_dir = _ensure_backup_dir(backup_dir or target_dir)
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
 
-    is_sqlite = DATABASE_URL.startswith("sqlite")
+    use_sqlite = DATABASE_URL.startswith("sqlite") if is_sqlite is None else bool(is_sqlite)
 
-    if is_sqlite:
+    if use_sqlite:
         src_path = Path(DB_PATH)
         dest_filename = f"backup_{timestamp}.db"
         dest_path = target_dir / dest_filename
@@ -109,9 +114,6 @@ def create_database_backup(backup_dir: Path | None = None) -> dict[str, Any]:
 
     else:
         # PostgreSQL / Supabase
-        import shutil
-        import subprocess
-
         pg_dump_bin = shutil.which("pg_dump")
         dest_filename = f"backup_{timestamp}.sql"
         dest_path = target_dir / dest_filename

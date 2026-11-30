@@ -3,7 +3,7 @@
  * Custom JWT Flow for Vite SPA supporting localStorage + cookies,
  * Google & GitHub OAuth initiation, and profile synchronization.
  */
-import { apiRequest, API_BASE } from "./api";
+import { apiRequest } from "./api";
 import type { User, AuthResponse } from "@/types";
 
 const ACCESS_TOKEN_KEY = "memegpt_access_token";

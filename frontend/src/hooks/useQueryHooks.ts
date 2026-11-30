@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
-const API_BASE = (import.meta as any).env?.VITE_API_URL || 'http://localhost:8000';
+const RAW_API_BASE = (import.meta as any).env?.VITE_API_URL || 'http://localhost:8000';
+const API_BASE = RAW_API_BASE.replace(/\/+$/, '').replace(/\/api(?:\/v1)?$/i, '');
 
 // ─── Search Query ─────────────────────────────────────────────
 export function useMemeSearchQuery(query: string, format: string, enabled = false) {

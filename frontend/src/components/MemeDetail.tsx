@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import { api, Meme } from "../api";
 import { Icon } from "./Icon";
 import { soundFx } from "../lib/audio";
-import { recordRecentView, recordRecentCopy } from "../lib/storage";
+import { recordRecentView } from "../lib/storage";
 
 export interface MemeDetailProps {
   slug: string;
@@ -102,10 +102,16 @@ export function MemeDetail({ slug, onBack, onToast }: MemeDetailProps) {
 
   const mediaUrl =
     meme.formats?.[selectedFormat] ||
+    (selectedFormat === "video" ? meme.videoRef : undefined) ||
     meme.formats?.image ||
     meme.formats?.gif ||
     meme.imageRef ||
-    meme.gifRef;
+    meme.gifRef ||
+    meme.videoRef;
+  const isVideoMedia =
+    Boolean(mediaUrl) &&
+    (/\.(mp4|webm|mov)(\?.*)?$/i.test(mediaUrl!) ||
+      (selectedFormat === "video" && mediaUrl === (meme.formats?.video || meme.videoRef)));
 
   return (
     <motion.div
@@ -197,13 +203,26 @@ export function MemeDetail({ slug, onBack, onToast }: MemeDetailProps) {
           }}
         >
           {mediaUrl ? (
-            <img
-              src={mediaUrl}
-              alt={meme.name}
-              loading="lazy"
-              decoding="async"
-              style={{ maxHeight: "450px", maxWidth: "100%", objectFit: "contain", borderRadius: "var(--radius-xs)" }}
-            />
+            isVideoMedia ? (
+              <video
+                src={mediaUrl}
+                controls
+                muted
+                loop
+                playsInline
+                autoPlay
+                aria-label={meme.name}
+                style={{ maxHeight: "450px", maxWidth: "100%", objectFit: "contain", borderRadius: "var(--radius-xs)" }}
+              />
+            ) : (
+              <img
+                src={mediaUrl}
+                alt={meme.name}
+                loading="lazy"
+                decoding="async"
+                style={{ maxHeight: "450px", maxWidth: "100%", objectFit: "contain", borderRadius: "var(--radius-xs)" }}
+              />
+            )
           ) : (
             <span style={{ color: "var(--text-muted)" }}>Preview unavailable</span>
           )}
@@ -253,12 +272,24 @@ export function MemeDetail({ slug, onBack, onToast }: MemeDetailProps) {
 
           <a
             href={mediaUrl || "#"}
-            download={`${meme.slug}.${selectedFormat}`}
-            target="_blank"
+            download={`${meme.slug}.${selectedFormat === "video" ? "mp4" : selectedFormat === "image" ? "png" : selectedFormat}`}
+            target={mediaUrl ? "_blank" : undefined}
             rel="noreferrer"
             className="btn btn-primary"
-            onClick={() => soundFx.playSuccess()}
-            style={{ textDecoration: "none", fontSize: "0.85rem" }}
+            aria-disabled={!mediaUrl}
+            onClick={(e) => {
+              if (!mediaUrl) {
+                e.preventDefault();
+                onToast?.("No downloadable media URL available for this meme.");
+                return;
+              }
+              soundFx.playSuccess();
+            }}
+            style={{
+              textDecoration: "none",
+              fontSize: "0.85rem",
+              opacity: mediaUrl ? 1 : 0.5,
+            }}
           >
             <Icon name="download" size={15} color="#ffffff" />
             Download {selectedFormat.toUpperCase()}

@@ -5,7 +5,7 @@
  * States: default, hover (card lifts +shadow), downloading.
  * Features: format selector buttons, copy, download, share, thumbs up/down.
  */
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import type { MemeResult } from '../../lib/api';
 import { useDownload } from '../../lib/hooks/useDownload';
 import type { FormatPref } from '../../lib/hooks/useMemeSearch';

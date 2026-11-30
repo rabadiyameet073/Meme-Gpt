@@ -23,9 +23,11 @@ export default function LibraryScreen() {
     }
   }, []);
 
-  useFocusEffect(() => {
-    loadFavorites();
-  });
+  useFocusEffect(
+    useCallback(() => {
+      loadFavorites();
+    }, [loadFavorites])
+  );
 
   const removeFavorite = async (id: number | string) => {
     const updated = favorites.filter((f) => String(f.id) !== String(id));

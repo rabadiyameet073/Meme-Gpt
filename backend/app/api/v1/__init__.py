@@ -32,6 +32,7 @@ from app.api.v1.moderation import router as moderation_router
 from app.api.v1.users import router as users_router
 from app.api.v1.developer import router as developer_router
 from app.api.v1.email import router as email_router
+from app.api.v1.sitemap import get_sitemap_slugs
 
 v1_router = APIRouter()
 
@@ -68,6 +69,13 @@ v1_router.include_router(moderation_router)
 v1_router.include_router(users_router)
 v1_router.include_router(developer_router)
 v1_router.include_router(email_router)
+v1_router.add_api_route(
+    "/sitemap/slugs",
+    get_sitemap_slugs,
+    methods=["GET"],
+    tags=["SEO"],
+    summary="Paginated slug listing for static site generation and sitemaps",
+)
 
 __all__ = ["v1_router"]
 

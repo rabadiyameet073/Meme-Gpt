@@ -61,28 +61,38 @@ def test_flag_meme_not_found(client):
 
 
 def test_auto_queue_at_five_flags(client, db, sample_meme):
-    """Meme status automatically transitions to pending_review on 5th flag."""
+    """Meme status automatically transitions to pending_review on 5th unique reporter flag (MOD-05)."""
+    import asyncio
+    from app.api.v1.moderation import FlagRequest, flag_meme
+
     sample_meme.flag_count = 0
     sample_meme.moderation_status = "approved"
     db.commit()
 
-    for i in range(1, 5):
-        resp = client.post(
-            "/api/v1/moderation/flag",
-            json={"meme_id": sample_meme.id, "reason": "offensive", "details": f"Flag #{i}"},
-        )
-        assert resp.status_code == 200
-        assert resp.json()["moderation_status"] == "approved"
-        assert resp.json()["total_flags"] == i
+    def _req_for_ip(ip: str):
+        return type("MockReq", (), {"client": type("MockClient", (), {"host": ip})()})()
 
-    # 5th flag triggers pending_review
-    resp = client.post(
-        "/api/v1/moderation/flag",
-        json={"meme_id": sample_meme.id, "reason": "offensive", "details": "Flag #5"},
+    for i in range(1, 5):
+        res = asyncio.run(
+            flag_meme(
+                body=FlagRequest(meme_id=sample_meme.id, reason="offensive", details=f"Flag #{i}"),
+                request=_req_for_ip(f"10.0.0.{i}"),
+                db=db,
+            )
+        )
+        assert res["moderation_status"] == "approved"
+        assert res["total_flags"] == i
+
+    # 5th unique reporter flag triggers pending_review
+    res5 = asyncio.run(
+        flag_meme(
+            body=FlagRequest(meme_id=sample_meme.id, reason="offensive", details="Flag #5"),
+            request=_req_for_ip("10.0.0.5"),
+            db=db,
+        )
     )
-    assert resp.status_code == 200
-    assert resp.json()["moderation_status"] == "pending_review"
-    assert resp.json()["total_flags"] == 5
+    assert res5["moderation_status"] == "pending_review"
+    assert res5["total_flags"] == 5
 
     db.refresh(sample_meme)
     assert sample_meme.moderation_status == "pending_review"
@@ -274,11 +284,11 @@ def test_moderation_admin_endpoints_reject_anonymous(client, sample_meme):
 
 
 def test_nsfw_service_fallback():
-    """NSFW service gracefully handles unloaded CLIP model."""
+    """NSFW service fails closed when CLIP model is unloaded (MOD-01)."""
     from app.services.nsfw_service import classify_image
     with patch("app.services.nsfw_service._clip_model", None):
         with patch("app.services.nsfw_service._load_clip"):
             is_nsfw, conf, cat = classify_image("dummy_path.jpg")
-            assert is_nsfw is False
+            assert is_nsfw is True
             assert conf == 0.0
-            assert cat == "safe content"
+            assert cat == "unknown_needs_review"

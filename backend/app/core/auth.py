@@ -119,10 +119,10 @@ def get_rate_limit_for_tier(tier: str, route_type: str = "general") -> int:
 
     limits = {
         "anonymous": getattr(settings, "RATE_LIMIT_ANONYMOUS", 60),
-        "free": getattr(settings, "RATE_LIMIT_FREE", 300),
-        "pro": getattr(settings, "RATE_LIMIT_PRO", 1000),
-        "internal": getattr(settings, "RATE_LIMIT_INTERNAL", 2000),
-        "admin": getattr(settings, "RATE_LIMIT_INTERNAL", 2000),
+        "free": getattr(settings, "RATE_LIMIT_FREE", 120),
+        "pro": getattr(settings, "RATE_LIMIT_PRO", 300),
+        "internal": getattr(settings, "RATE_LIMIT_INTERNAL", 1000),
+        "admin": getattr(settings, "RATE_LIMIT_INTERNAL", 1000),
     }
     return limits.get(tier_lower, 60)
 
@@ -400,11 +400,22 @@ async def require_admin(auth: AuthContext = Depends(get_api_tier)) -> AuthContex
     return auth
 
 
-from app.services.jwt_service import (
-    create_access_token,
-    create_refresh_token,
-    decode_token,
-)
+def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
+    """Create signed JWT access token."""
+    from app.services.jwt_service import create_access_token as _create_access_token
+    return _create_access_token(data, expires_delta=expires_delta)
+
+
+def create_refresh_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
+    """Create signed JWT refresh token."""
+    from app.services.jwt_service import create_refresh_token as _create_refresh_token
+    return _create_refresh_token(data, expires_delta=expires_delta)
+
+
+def decode_token(token: str) -> Optional[Dict[str, Any]]:
+    """Decode and validate a JWT token string."""
+    from app.services.jwt_service import decode_token as _decode_token
+    return _decode_token(token)
 
 
 def verify_jwt_token(token: str) -> dict:

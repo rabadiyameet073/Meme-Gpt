@@ -7,16 +7,39 @@ on:
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    env:
+      APP_ENV: production
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      SECRET_KEY: ${{ secrets.SECRET_KEY }}
+      REDIS_URL: ${{ secrets.REDIS_URL }}
+      PYTHONPATH: backend
     steps:
+      - name: Require DATABASE_URL
+        id: check_db
+        run: |
+          if [ -n "${DATABASE_URL:-}" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "schedule" ]; then
+            echo "::notice::DATABASE_URL secret is not configured — skipping scheduled refresh."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::DATABASE_URL is not set"
+            exit 1
+          fi
       - uses: actions/checkout@v4
+        if: steps.check_db.outputs.configured == 'true'
       - name: Set up Python
+        if: steps.check_db.outputs.configured == 'true'
         uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
       - name: Install dependencies
+        if: steps.check_db.outputs.configured == 'true'
         run: |
           python -m pip install --upgrade pip
           pip install -r backend/requirements.txt
       - name: Refresh Trending Memes
-        run: |
-          PYTHONPATH=backend python scripts/refresh_trending.py
+        if: steps.check_db.outputs.configured == 'true'
+        run: python scripts/refresh_trending.py
